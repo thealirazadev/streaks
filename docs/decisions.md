@@ -38,7 +38,14 @@ The rules:
   before today ends the walk.
 - The longest streak is the longest run of consecutive scheduled, completed days from the first
   completion through today.
-- An empty schedule always yields zero.
+- An empty schedule always yields zero, and so does a mask with no Monday to Sunday bit set.
+- Completions after today, and keys that are not a real calendar date, are ignored.
+
+The calculator turns each key into an integer day number once (through UTC, which has no
+daylight-saving changes) and works on the sorted completions: two completions are in the same run
+exactly when no scheduled day falls between them. Its cost follows the number of completions, not
+the number of calendar days they span, so a habit with years of history, or one stray old key,
+does not make every list rebuild step through each day back to its first completion.
 
 ## 5. Weekly schedule as a seven-bit mask
 
