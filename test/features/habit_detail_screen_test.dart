@@ -7,6 +7,7 @@ import 'package:streaks/core/date_utils.dart' as date_utils;
 import 'package:streaks/data/database/app_database.dart';
 import 'package:streaks/data/database/database_provider.dart';
 import 'package:streaks/features/habits/presentation/habit_detail_screen.dart';
+import 'package:streaks/features/habits/presentation/habit_list_screen.dart';
 import 'package:streaks/features/streaks/presentation/heatmap_calendar.dart';
 
 void main() {
@@ -80,7 +81,10 @@ void main() {
       find.text('No completions yet. Mark today done to begin.'),
       findsNothing,
     );
-    expect(find.text('1'), findsNWidgets(2)); // current and best streak are now 1
+    expect(
+      find.text('1'),
+      findsNWidgets(2),
+    ); // current and best streak are now 1
 
     // Tapping again removes the entry (idempotent toggle).
     await tester.tap(find.byKey(ValueKey('heatmap-cell-$todayKey')));
@@ -116,6 +120,51 @@ void main() {
 
     expect(find.text('Read'), findsNothing);
     expect(find.text('Read daily'), findsNWidgets(2));
+    await unmount(tester);
+  });
+
+  testWidgets('Undo after a delete puts the habit and its history back', (
+    tester,
+  ) async {
+    final database = openDatabase();
+    final habit = await insertHabit(database);
+    final todayKey = date_utils.todayKey();
+    await database
+        .into(database.habitEntries)
+        .insert(
+          HabitEntriesCompanion.insert(habitId: habit.id, date: todayKey),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(database)],
+        child: const MaterialApp(home: HabitListScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    // Back on the list, with the habit gone.
+    expect(find.byType(HabitDetailScreen), findsNothing);
+    expect(find.text('No habits yet'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    final habits = await database.select(database.habits).get();
+    expect(habits.single, habit); // same id, createdAt and settings
+    final entries = await database.select(database.habitEntries).get();
+    expect(entries.map((e) => e.date), [todayKey]);
+    expect(find.text('Read'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
     await unmount(tester);
   });
 }

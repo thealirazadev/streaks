@@ -1,4 +1,5 @@
 import 'package:streaks/core/constants.dart';
+import 'package:streaks/data/database/app_database.dart' show Habit;
 
 export 'package:streaks/data/database/app_database.dart'
     show Habit, HabitEntry;
@@ -48,4 +49,14 @@ class Schedule {
 
   @override
   int get hashCode => mask.hashCode;
+}
+
+/// Everything a delete removed: the habit row as stored and the day keys
+/// it was completed on. The repository captures it in the same transaction
+/// as the delete, so an undo puts back exactly what was removed.
+class DeletedHabit {
+  const DeletedHabit({required this.habit, required this.completedDayKeys});
+
+  final Habit habit;
+  final Set<int> completedDayKeys;
 }

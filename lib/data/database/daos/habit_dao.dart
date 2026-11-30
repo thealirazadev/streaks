@@ -20,6 +20,17 @@ class HabitDao extends DatabaseAccessor<AppDatabase> with _$HabitDaoMixin {
 
   Future<int> insertHabit(HabitsCompanion entry) => into(habits).insert(entry);
 
+  /// The habit with [id], or null if there is none.
+  Future<Habit?> findHabit(int id) {
+    return (select(habits)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  /// Inserts [habit] exactly as given, keeping its id, creation time, and
+  /// every other column. Used to undo a delete; fails if a habit with the
+  /// same id already exists, so a repeated restore cannot duplicate it.
+  Future<void> reinsertHabit(Habit habit) =>
+      into(habits).insert(habit, mode: InsertMode.insert);
+
   /// Updates the name, color, and schedule of the habit with [id].
   Future<void> updateHabit({
     required int id,

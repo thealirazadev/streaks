@@ -24,6 +24,15 @@ class HabitEntryDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// The completed day keys for [habitId], read once.
+  Future<Set<int>> completedDayKeys(int habitId) async {
+    final query = selectOnly(habitEntries)
+      ..addColumns([habitEntries.date])
+      ..where(habitEntries.habitId.equals(habitId));
+    final rows = await query.get();
+    return {for (final row in rows) row.read(habitEntries.date)!};
+  }
+
   /// Toggles completion for ([habitId], [date]): deletes the row if one
   /// exists, otherwise inserts it. Runs in a transaction so a concurrent
   /// toggle cannot race between the existence check and the write.
