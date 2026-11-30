@@ -5,8 +5,12 @@ import 'package:drift/drift.dart';
 class Habits extends Table {
   IntColumn get id => integer().autoIncrement()();
 
-  /// Required, trimmed, 1..80 chars; enforced in the repository and form.
-  TextColumn get name => text().withLength(min: 1, max: 80)();
+  /// Required and trimmed: 1 to 80 user-perceived characters, enforced by
+  /// `validateHabitName` in the form. This check counts UTF-16 code units,
+  /// so its cap is the larger `habitNameMaxCodeUnits` (400), as a last line
+  /// of defense rather than the user-facing limit. Drift's generator needs
+  /// a literal here; a test keeps the two in step.
+  TextColumn get name => text().withLength(min: 1, max: 400)();
 
   /// ARGB value from the fixed habit color palette.
   IntColumn get color => integer()();
