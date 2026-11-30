@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:streaks/features/habits/domain/habit.dart';
 import 'package:streaks/features/habits/domain/habit_validation.dart';
 
 void main() {
@@ -35,6 +36,23 @@ void main() {
       final name = '  ${'a' * 81}  ';
       final result = validateHabitName(name);
       expect(result, isA<HabitNameInvalid>());
+    });
+  });
+
+  group('validateSchedule', () {
+    test('rejects a schedule with no days', () {
+      expect(validateSchedule(Schedule.none), 'Pick at least one day.');
+    });
+
+    test('accepts a single day', () {
+      expect(
+        validateSchedule(Schedule.fromWeekdays([DateTime.sunday])),
+        isNull,
+      );
+    });
+
+    test('accepts every day', () {
+      expect(validateSchedule(Schedule.everyDay), isNull);
     });
   });
 }

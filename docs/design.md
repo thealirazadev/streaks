@@ -123,6 +123,7 @@ Every interactive component must define all applicable states. Use Material 3 st
 ### Toggles and switches (schedule days; reminder enable once reminders are built)
 - **Default / selected / unselected** per Material 3 Switch and FilterChip.
 - **Disabled:** when notification permission is denied, the reminder switch is disabled with helper text explaining why.
+- **Error:** a habit must be scheduled on at least one day. Deselecting the last day shows "Pick at least one day." in `error` below the chips (announced as a live region) and disables Save; this also applies when editing an older habit saved with no days.
 
 ### Snackbars (transient feedback)
 - Success and error feedback for save/delete/undo. Include an "Undo" action for destructive actions where feasible (delete habit).

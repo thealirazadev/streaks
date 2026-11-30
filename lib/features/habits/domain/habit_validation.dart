@@ -1,4 +1,5 @@
 import 'package:streaks/core/constants.dart';
+import 'package:streaks/features/habits/domain/habit.dart';
 
 /// Result of validating a habit name: either a [HabitNameValid] trimmed
 /// value ready to persist, or a [HabitNameInvalid] with a user-facing
@@ -35,3 +36,13 @@ HabitNameValidation validateHabitName(String input) {
   }
   return HabitNameValid(trimmed);
 }
+
+/// Validates a habit's weekly schedule: at least one weekday must be
+/// scheduled. Returns a user-facing message, or null when [schedule] is
+/// valid.
+///
+/// A habit with no scheduled day can never be due, so its streak would stay
+/// at zero forever and every heatmap day would read "not scheduled", with
+/// nothing on screen explaining why.
+String? validateSchedule(Schedule schedule) =>
+    schedule.weekdays.isEmpty ? 'Pick at least one day.' : null;

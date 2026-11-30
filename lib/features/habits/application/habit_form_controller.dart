@@ -39,7 +39,15 @@ class HabitFormState {
 
   bool get isEditing => editingHabitId != null;
 
-  bool get canSubmit => !isSaving && validateHabitName(name) is HabitNameValid;
+  /// Why the current schedule cannot be saved, or null when it can. Shown
+  /// as soon as the last day is deselected, since there is no "untouched"
+  /// state to wait for: the schedule starts with every day selected.
+  String? get scheduleError => validateSchedule(schedule);
+
+  bool get canSubmit =>
+      !isSaving &&
+      validateHabitName(name) is HabitNameValid &&
+      scheduleError == null;
 
   HabitFormState copyWith({
     String? name,
@@ -114,6 +122,9 @@ class HabitFormController extends Notifier<HabitFormState> {
     final validation = validateHabitName(state.name);
     if (validation is HabitNameInvalid) {
       state = state.copyWith(nameError: validation.message);
+      return false;
+    }
+    if (state.scheduleError != null) {
       return false;
     }
     final trimmed = (validation as HabitNameValid).trimmed;
