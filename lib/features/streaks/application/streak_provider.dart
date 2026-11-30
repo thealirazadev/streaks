@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:streaks/core/date_utils.dart' as date_utils;
+import 'package:streaks/core/today.dart';
 import 'package:streaks/data/repositories/habit_repository_provider.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
 import 'package:streaks/features/streaks/domain/streak.dart';
@@ -15,19 +15,20 @@ final completedDayKeysProvider = StreamProvider.family<Set<int>, int>((
 });
 
 /// Derives the current and longest streak for [habit] from its completed
-/// day keys. `today` is read once per rebuild via `core/date_utils.dart`
-/// and passed into the pure `computeStreaks` function; the calculator
-/// itself never reads the clock.
+/// day keys. Today comes from [todayKeyProvider], so the streak is
+/// recomputed when the date changes, not only when the entries do; the
+/// pure `computeStreaks` function itself never reads the clock.
 final streakProvider = Provider.family<AsyncValue<StreakResult>, Habit>((
   ref,
   habit,
 ) {
   final completedAsync = ref.watch(completedDayKeysProvider(habit.id));
+  final todayKey = ref.watch(todayKeyProvider);
   return completedAsync.whenData(
     (completed) => computeStreaks(
       completedDayKeys: completed,
       scheduleMask: habit.scheduleMask,
-      todayKey: date_utils.todayKey(),
+      todayKey: todayKey,
     ),
   );
 });

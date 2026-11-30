@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:streaks/app/theme/app_spacing.dart';
-import 'package:streaks/core/date_utils.dart' as date_utils;
+import 'package:streaks/core/today.dart';
 import 'package:streaks/data/repositories/habit_repository_provider.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
 import 'package:streaks/features/streaks/application/streak_provider.dart';
@@ -18,10 +18,11 @@ class HabitListTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final todayKey = ref.watch(todayKeyProvider);
     final completedAsync = ref.watch(completedDayKeysProvider(habit.id));
     final streakAsync = ref.watch(streakProvider(habit));
     final isDoneToday = completedAsync.maybeWhen(
-      data: (completed) => completed.contains(date_utils.todayKey()),
+      data: (completed) => completed.contains(todayKey),
       orElse: () => false,
     );
     final streak = streakAsync.maybeWhen(
@@ -67,6 +68,7 @@ class HabitListTile extends ConsumerWidget {
                   ),
                   child: _CompletionToggle(
                     habit: habit,
+                    dayKey: todayKey,
                     isDone: isDoneToday,
                   ),
                 ),
@@ -80,9 +82,17 @@ class HabitListTile extends ConsumerWidget {
 }
 
 class _CompletionToggle extends ConsumerWidget {
-  const _CompletionToggle({required this.habit, required this.isDone});
+  const _CompletionToggle({
+    required this.habit,
+    required this.dayKey,
+    required this.isDone,
+  });
 
   final Habit habit;
+
+  /// The day this toggle shows and writes. Passing the key the tile was
+  /// built with means a tap always changes the day the user is looking at.
+  final int dayKey;
   final bool isDone;
 
   @override
@@ -111,7 +121,7 @@ class _CompletionToggle extends ConsumerWidget {
     // Captured before the await so no BuildContext is used across the async gap.
     final messenger = ScaffoldMessenger.of(context);
     final repository = ref.read(habitRepositoryProvider);
-    final result = await repository.toggleToday(habit.id);
+    final result = await repository.toggleDay(habit.id, dayKey);
     result.when(
       ok: (_) {},
       error: (failure) {
