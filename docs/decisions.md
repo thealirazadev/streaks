@@ -73,8 +73,14 @@ SnackBar as the detail screen.
 
 `validateHabitName` trims the input, rejects an empty or whitespace-only name, and caps it at 80
 characters, returning a sealed `HabitNameValid` or `HabitNameInvalid`. It has no Flutter
-dependency, so it is tested on its own, and the form controller uses it for inline errors. The
-`Habits.name` column carries the same 1 to 80 length rule as a second line of defense.
+dependency, so it is tested on its own, and the form controller uses it for inline errors.
+
+Characters are counted as the user sees them (grapheme clusters, through `package:characters`),
+which is also how the name field's counter counts. Dart's `String.length` counts UTF-16 code
+units instead, so an emoji counted as two or more, and a name the counter showed as well under 80
+was rejected as too long. The `Habits.name` column check counts code units too, so it carries a
+larger cap of 400 (`habitNameMaxCodeUnits`, five per character) as a second line of defense, and
+the validator applies the same cap so a name it accepts is never refused on insert.
 
 ## 10. Hand-written providers, generated database code
 
