@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:streaks/core/date_utils.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
 import 'package:streaks/features/streaks/domain/streak.dart';
 import 'package:streaks/features/streaks/domain/streak_calculator.dart';
@@ -198,4 +201,142 @@ void main() {
       expect(result, const StreakResult(current: 4, longest: 4));
     });
   });
+
+  group('computeStreaks edge cases', () {
+    test('a mask with no weekday bits yields zero instead of hanging', () {
+      // Bit 7 is outside the Monday..Sunday range, so no day is scheduled.
+      // The previous day-by-day walk never found a day to stop on.
+      final result = computeStreaks(
+        completedDayKeys: {wed15, thu16},
+        scheduleMask: 0x80,
+        todayKey: thu16,
+      );
+      expect(result, StreakResult.zero);
+    });
+
+    test('bits above Sunday are ignored', () {
+      final result = computeStreaks(
+        completedDayKeys: {tue14, wed15, thu16},
+        scheduleMask: 0x80 | Schedule.everyDay.mask,
+        todayKey: thu16,
+      );
+      expect(result, const StreakResult(current: 3, longest: 3));
+    });
+
+    test('completions after today are not counted', () {
+      final result = computeStreaks(
+        completedDayKeys: {wed15, thu16, fri17},
+        scheduleMask: Schedule.everyDay.mask,
+        todayKey: thu16,
+      );
+      expect(result, const StreakResult(current: 2, longest: 2));
+    });
+
+    test('keys that are not calendar dates are ignored', () {
+      final result = computeStreaks(
+        // 30 February and month 13 do not exist; 1 March 2026 does.
+        completedDayKeys: {20260228, 20260230, 20261301, 20260301},
+        scheduleMask: Schedule.everyDay.mask,
+        todayKey: 20260301,
+      );
+      expect(result, const StreakResult(current: 2, longest: 2));
+    });
+
+    test('a very old completion does not affect a recent streak', () {
+      final result = computeStreaks(
+        completedDayKeys: {10101, wed15, thu16},
+        scheduleMask: Schedule.everyDay.mask,
+        todayKey: thu16,
+      );
+      expect(result, const StreakResult(current: 2, longest: 2));
+    });
+
+    test('decades of daily history count every day', () {
+      // Built in UTC so the list is the same in every time zone.
+      final completed = <int>{
+        for (
+          var day = DateTime.utc(2000);
+          !day.isAfter(DateTime.utc(2026, 7, 16));
+          day = DateTime.utc(day.year, day.month, day.day + 1)
+        )
+          dayKey(day),
+      };
+      final result = computeStreaks(
+        completedDayKeys: completed,
+        scheduleMask: Schedule.everyDay.mask,
+        todayKey: thu16,
+      );
+      expect(result.current, completed.length);
+      expect(result.longest, completed.length);
+    });
+  });
+
+  group('computeStreaks matches a day-by-day walk', () {
+    test('on random histories and schedules', () {
+      final random = Random(20260716);
+      for (var trial = 0; trial < 400; trial++) {
+        final mask = 1 + random.nextInt(0x7F);
+        final today = DateTime(
+          2024 + random.nextInt(4),
+          1,
+          1 + random.nextInt(365),
+        );
+        final span = 1 + random.nextInt(200);
+        final density = random.nextDouble();
+        final completed = <int>{
+          for (var back = -3; back < span; back++)
+            if (random.nextDouble() < density)
+              dayKey(DateTime(today.year, today.month, today.day - back)),
+        };
+        final todayKey = dayKey(today);
+        expect(
+          computeStreaks(
+            completedDayKeys: completed,
+            scheduleMask: mask,
+            todayKey: todayKey,
+          ),
+          _walkEveryDay(completed, Schedule(mask), todayKey),
+          reason: 'mask $mask, today $todayKey, completed $completed',
+        );
+      }
+    });
+  });
+}
+
+/// Reference implementation: steps one calendar day at a time over the
+/// whole history, exactly as the rules in `computeStreaks` are worded.
+/// Slow on long histories, which is why the app does not use it.
+StreakResult _walkEveryDay(
+  Set<int> completed,
+  Schedule schedule,
+  int todayKey,
+) {
+  if (schedule.weekdays.isEmpty || completed.isEmpty) {
+    return StreakResult.zero;
+  }
+  var current = 0;
+  var cursor = dateFromDayKey(todayKey);
+  while (true) {
+    final key = dayKey(cursor);
+    if (schedule.isScheduled(cursor.weekday)) {
+      if (completed.contains(key)) {
+        current++;
+      } else if (key != todayKey) {
+        break;
+      }
+    }
+    cursor = previousDay(cursor);
+  }
+  var longest = 0;
+  var running = 0;
+  final first = completed.reduce(min);
+  for (final day in dateRange(
+    dateFromDayKey(first),
+    dateFromDayKey(todayKey),
+  )) {
+    if (!schedule.isScheduled(day.weekday)) continue;
+    running = completed.contains(dayKey(day)) ? running + 1 : 0;
+    longest = max(longest, running);
+  }
+  return StreakResult(current: current, longest: longest);
 }
