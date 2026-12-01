@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:streaks/core/date_utils.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
+import 'package:streaks/features/habits/domain/schedule_history.dart';
 import 'package:streaks/features/streaks/domain/streak.dart';
 import 'package:streaks/features/streaks/domain/streak_calculator.dart';
 
@@ -26,7 +27,7 @@ void main() {
     test('empty history yields zero for both streaks', () {
       final result = computeStreaks(
         completedDayKeys: {},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, StreakResult.zero);
@@ -35,7 +36,7 @@ void main() {
     test('a habit with no scheduled days always yields zero', () {
       final result = computeStreaks(
         completedDayKeys: {thu16, wed15, tue14},
-        scheduleMask: Schedule.none.mask,
+        schedule: ScheduleTimeline.constant(Schedule.none.mask),
         todayKey: thu16,
       );
       expect(result, StreakResult.zero);
@@ -44,7 +45,7 @@ void main() {
     test('a single completed day yields current and longest of one', () {
       final result = computeStreaks(
         completedDayKeys: {thu16},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 1, longest: 1));
@@ -53,7 +54,7 @@ void main() {
     test('consecutive completed days accumulate the streak', () {
       final result = computeStreaks(
         completedDayKeys: {tue14, wed15, thu16},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 3, longest: 3));
@@ -63,7 +64,7 @@ void main() {
         'the longest', () {
       final result = computeStreaks(
         completedDayKeys: {fri10, tue14, wed15, thu16},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 3, longest: 3));
@@ -79,7 +80,7 @@ void main() {
       ]);
       final result = computeStreaks(
         completedDayKeys: {fri10, mon13, tue14, wed15, thu16},
-        scheduleMask: weekdays.mask,
+        schedule: ScheduleTimeline.constant(weekdays.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 5, longest: 5));
@@ -88,7 +89,7 @@ void main() {
     test('current and longest streak can diverge', () {
       final result = computeStreaks(
         completedDayKeys: {jul01, jul02, jul03, jul04, jul05, thu16},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 1, longest: 5));
@@ -97,7 +98,7 @@ void main() {
     test('an incomplete scheduled today does not break the prior streak', () {
       final result = computeStreaks(
         completedDayKeys: {tue14, wed15},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 2, longest: 2));
@@ -106,7 +107,7 @@ void main() {
     test('a scheduled but incomplete day before today breaks the streak', () {
       final result = computeStreaks(
         completedDayKeys: {wed15},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       // thu16 (today) is skipped-not-broken since it is incomplete; wed15
@@ -122,21 +123,21 @@ void main() {
 
       final sameDay = computeStreaks(
         completedDayKeys: completed,
-        scheduleMask: schedule,
+        schedule: ScheduleTimeline.constant(schedule),
         todayKey: wed15,
       );
       expect(sameDay.current, 1);
 
       final nextDayGrace = computeStreaks(
         completedDayKeys: completed,
-        scheduleMask: schedule,
+        schedule: ScheduleTimeline.constant(schedule),
         todayKey: thu16,
       );
       expect(nextDayGrace.current, 1, reason: 'unmarked today has grace');
 
       final twoDaysLater = computeStreaks(
         completedDayKeys: completed,
-        scheduleMask: schedule,
+        schedule: ScheduleTimeline.constant(schedule),
         todayKey: fri17,
       );
       expect(
@@ -154,7 +155,7 @@ void main() {
     test('walking back over a spring-forward day does not skip it', () {
       final result = computeStreaks(
         completedDayKeys: {20260307, 20260309},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: 20260309,
       );
       expect(result, const StreakResult(current: 1, longest: 1));
@@ -163,7 +164,7 @@ void main() {
     test('walking forward over a fall-back day counts it once', () {
       final result = computeStreaks(
         completedDayKeys: {20261031, 20261101},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: 20261102,
       );
       expect(result, const StreakResult(current: 2, longest: 2));
@@ -175,7 +176,7 @@ void main() {
       };
       final result = computeStreaks(
         completedDayKeys: completed,
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: 20260331,
       );
       expect(result, const StreakResult(current: 31, longest: 31));
@@ -186,7 +187,7 @@ void main() {
       };
       final autumnResult = computeStreaks(
         completedDayKeys: autumn,
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: 20261130,
       );
       expect(autumnResult, const StreakResult(current: 61, longest: 61));
@@ -195,7 +196,7 @@ void main() {
     test('streaks cross month and year boundaries', () {
       final result = computeStreaks(
         completedDayKeys: {20251230, 20251231, 20260101, 20260102},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: 20260102,
       );
       expect(result, const StreakResult(current: 4, longest: 4));
@@ -208,7 +209,7 @@ void main() {
       // The previous day-by-day walk never found a day to stop on.
       final result = computeStreaks(
         completedDayKeys: {wed15, thu16},
-        scheduleMask: 0x80,
+        schedule: ScheduleTimeline.constant(0x80),
         todayKey: thu16,
       );
       expect(result, StreakResult.zero);
@@ -217,7 +218,7 @@ void main() {
     test('bits above Sunday are ignored', () {
       final result = computeStreaks(
         completedDayKeys: {tue14, wed15, thu16},
-        scheduleMask: 0x80 | Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(0x80 | Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 3, longest: 3));
@@ -226,7 +227,7 @@ void main() {
     test('completions after today are not counted', () {
       final result = computeStreaks(
         completedDayKeys: {wed15, thu16, fri17},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 2, longest: 2));
@@ -236,7 +237,7 @@ void main() {
       final result = computeStreaks(
         // 30 February and month 13 do not exist; 1 March 2026 does.
         completedDayKeys: {20260228, 20260230, 20261301, 20260301},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: 20260301,
       );
       expect(result, const StreakResult(current: 2, longest: 2));
@@ -245,7 +246,7 @@ void main() {
     test('a very old completion does not affect a recent streak', () {
       final result = computeStreaks(
         completedDayKeys: {10101, wed15, thu16},
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result, const StreakResult(current: 2, longest: 2));
@@ -263,7 +264,7 @@ void main() {
       };
       final result = computeStreaks(
         completedDayKeys: completed,
-        scheduleMask: Schedule.everyDay.mask,
+        schedule: ScheduleTimeline.constant(Schedule.everyDay.mask),
         todayKey: thu16,
       );
       expect(result.current, completed.length);
@@ -292,7 +293,7 @@ void main() {
         expect(
           computeStreaks(
             completedDayKeys: completed,
-            scheduleMask: mask,
+            schedule: ScheduleTimeline.constant(mask),
             todayKey: todayKey,
           ),
           _walkEveryDay(completed, Schedule(mask), todayKey),
