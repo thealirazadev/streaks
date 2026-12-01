@@ -78,6 +78,16 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
               schedule: state.schedule,
               onToggle: controller.weekdayToggled,
             ),
+            if (state.scheduleError != null) ...[
+              const SizedBox(height: AppSpacing.space8),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  state.scheduleError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ],
             if (state.submitError != null) ...[
               const SizedBox(height: AppSpacing.space16),
               Text(
