@@ -28,11 +28,14 @@ a migration.
 
 ## 4. The streak calculator is a pure function
 
-`computeStreaks` takes the completed day keys, the schedule mask, and an injected `todayKey`, and
-never reads the clock, so rollover and schedule behavior are unit tested without device time.
+`computeStreaks` takes the completed day keys, the habit's schedule history (a
+`ScheduleTimeline`), and an injected `todayKey`, and never reads the clock, so rollover and
+schedule behavior are unit tested without device time.
 The rules:
 
 - Only scheduled weekdays count; an unscheduled day neither breaks nor extends a streak.
+- Each day is judged by the schedule in force on that day, so editing a schedule never rewrites
+  streaks already earned or misses already recorded.
 - The current streak walks back from today. An incomplete scheduled today does not break the
   streak, because the day is not over; it is simply not counted. An incomplete scheduled day
   before today ends the walk.
