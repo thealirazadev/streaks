@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:streaks/app/theme/app_spacing.dart';
+import 'package:streaks/core/constants.dart';
 import 'package:streaks/core/date_utils.dart' as date_utils;
 import 'package:streaks/features/habits/domain/habit.dart';
 
 /// Calendar heatmap of a habit's completion history, one cell per day,
-/// grouped by month with the most recent month first.
+/// grouped by month with the most recent month first. Each month is laid
+/// out as Monday-first week rows of seven equal columns under weekday
+/// initials, so a weekday always sits in the same column.
 ///
 /// Fill follows `docs/design.md`: a not-scheduled or no-data day uses a
 /// low-opacity outline, a scheduled-but-not-done day uses a neutral
 /// surface, and a done day uses the habit color. Today's cell always gets
 /// a ring. Tapping a cell invokes [onDayTap] when set (the detail screen
-/// uses it to toggle completion); future days are rendered as blank space and
-/// are never tappable.
+/// uses it to toggle completion); the whole slot around the 16dp square is
+/// the tap target, at least 48dp tall and one seventh of the width wide.
+/// Future days are rendered as blank space and are never tappable.
 ///
 /// Only [monthsBack] month sections are built (not one item per day), so
 /// scrolling a year of history stays cheap.
@@ -79,6 +83,12 @@ class _MonthGrid extends StatelessWidget {
     'July', 'August', 'September', 'October', 'November', 'December',
   ];
 
+  /// Column headers, Monday first.
+  static const String _weekdayInitials = 'MTWTFSS';
+
+  /// Visual size of a day square, per `docs/design.md`.
+  static const double _cellSize = 16;
+
   @override
   Widget build(BuildContext context) {
     final firstOfMonth = DateTime(monthDate.year, monthDate.month);
@@ -86,6 +96,9 @@ class _MonthGrid extends StatelessWidget {
     // Leading blanks so day 1 lands under its correct weekday column
     // (Monday-first week, matching the schedule bitmask convention).
     final leadingBlanks = firstOfMonth.weekday - DateTime.monday;
+    final weekCount =
+        (leadingBlanks + daysInMonth + daysPerWeek - 1) ~/ daysPerWeek;
+    final theme = Theme.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.space16),
@@ -94,32 +107,75 @@ class _MonthGrid extends StatelessWidget {
         children: [
           Text(
             '${_monthNames[firstOfMonth.month - 1]} ${firstOfMonth.year}',
-            style: Theme.of(context).textTheme.labelLarge,
+            style: theme.textTheme.labelLarge,
           ),
           const SizedBox(height: AppSpacing.space8),
-          Wrap(
-            spacing: AppSpacing.space4,
-            runSpacing: AppSpacing.space4,
-            children: [
-              for (var i = 0; i < leadingBlanks; i++)
-                const SizedBox(width: 16, height: 16),
-              for (var day = 1; day <= daysInMonth; day++)
-                _dayCell(
-                  context,
-                  DateTime(monthDate.year, monthDate.month, day),
-                ),
-            ],
+          // Each week is one row of seven equal columns, so a weekday keeps
+          // its column at any screen width. Each day's slot is the full
+          // column width and at least 48dp tall, and the whole slot is the
+          // tap target, while the visible square stays small.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final slotWidth = constraints.hasBoundedWidth
+                  ? constraints.maxWidth / daysPerWeek
+                  : kMinInteractiveDimension;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        for (final initial in _weekdayInitials.split(''))
+                          SizedBox(
+                            width: slotWidth,
+                            child: Text(
+                              initial,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.outline,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  for (var week = 0; week < weekCount; week++)
+                    Row(
+                      children: [
+                        for (var column = 0; column < daysPerWeek; column++)
+                          _slot(
+                            context,
+                            day:
+                                week * daysPerWeek + column - leadingBlanks + 1,
+                            daysInMonth: daysInMonth,
+                            width: slotWidth,
+                          ),
+                      ],
+                    ),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _dayCell(BuildContext context, DateTime date) {
+  Widget _slot(
+    BuildContext context, {
+    required int day,
+    required int daysInMonth,
+    required double width,
+  }) {
+    const height = kMinInteractiveDimension;
+    if (day < 1 || day > daysInMonth) {
+      return SizedBox(width: width, height: height);
+    }
+    final date = DateTime(monthDate.year, monthDate.month, day);
     final key = date_utils.dayKey(date);
     if (key > todayKey) {
-      // Future day: reserve the grid cell but render nothing.
-      return const SizedBox(width: 16, height: 16);
+      // Future day: reserve the grid slot but render nothing.
+      return SizedBox(width: width, height: height);
     }
 
     final theme = Theme.of(context);
@@ -136,7 +192,9 @@ class _MonthGrid extends StatelessWidget {
       fill = theme.colorScheme.outlineVariant.withValues(alpha: 0.4);
     }
 
-    final status = isDone ? 'done' : (isScheduled ? 'not done' : 'not scheduled');
+    final status = isDone
+        ? 'done'
+        : (isScheduled ? 'not done' : 'not scheduled');
     final label =
         '${_monthNames[date.month - 1]} ${date.day}, ${date.year}: $status';
 
@@ -145,17 +203,22 @@ class _MonthGrid extends StatelessWidget {
       button: onDayTap != null,
       child: GestureDetector(
         key: ValueKey('heatmap-cell-$key'),
+        behavior: HitTestBehavior.opaque,
         onTap: onDayTap == null ? null : () => onDayTap!(key),
         child: SizedBox(
-          width: 16,
-          height: 16,
-          child: Container(
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(3),
-              border: isToday
-                  ? Border.all(color: theme.colorScheme.primary, width: 1.5)
-                  : null,
+          width: width,
+          height: height,
+          child: Center(
+            child: Container(
+              width: _cellSize,
+              height: _cellSize,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(3),
+                border: isToday
+                    ? Border.all(color: theme.colorScheme.primary, width: 1.5)
+                    : null,
+              ),
             ),
           ),
         ),

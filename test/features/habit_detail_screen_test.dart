@@ -74,6 +74,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(ValueKey('heatmap-cell-$todayKey')));
     await tester.tap(find.byKey(ValueKey('heatmap-cell-$todayKey')));
     await tester.pumpAndSettle();
 
@@ -81,9 +82,13 @@ void main() {
       find.text('No completions yet. Mark today done to begin.'),
       findsNothing,
     );
-    expect(find.text('1'), findsNWidgets(2)); // current and best streak are now 1
+    expect(
+      find.text('1'),
+      findsNWidgets(2),
+    ); // current and best streak are now 1
 
     // Tapping again removes the entry (idempotent toggle).
+    await tester.ensureVisible(find.byKey(ValueKey('heatmap-cell-$todayKey')));
     await tester.tap(find.byKey(ValueKey('heatmap-cell-$todayKey')));
     await tester.pumpAndSettle();
 

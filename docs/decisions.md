@@ -38,7 +38,14 @@ The rules:
   before today ends the walk.
 - The longest streak is the longest run of consecutive scheduled, completed days from the first
   completion through today.
-- An empty schedule always yields zero.
+- An empty schedule always yields zero, and so does a mask with no Monday to Sunday bit set.
+- Completions after today, and keys that are not a real calendar date, are ignored.
+
+The calculator turns each key into an integer day number once (through UTC, which has no
+daylight-saving changes) and works on the sorted completions: two completions are in the same run
+exactly when no scheduled day falls between them. Its cost follows the number of completions, not
+the number of calendar days they span, so a habit with years of history, or one stray old key,
+does not make every list rebuild step through each day back to its first completion.
 
 ## 5. Weekly schedule as a seven-bit mask
 
@@ -78,8 +85,14 @@ SnackBar as the detail screen.
 
 `validateHabitName` trims the input, rejects an empty or whitespace-only name, and caps it at 80
 characters, returning a sealed `HabitNameValid` or `HabitNameInvalid`. It has no Flutter
-dependency, so it is tested on its own, and the form controller uses it for inline errors. The
-`Habits.name` column carries the same 1 to 80 length rule as a second line of defense.
+dependency, so it is tested on its own, and the form controller uses it for inline errors.
+
+Characters are counted as the user sees them (grapheme clusters, through `package:characters`),
+which is also how the name field's counter counts. Dart's `String.length` counts UTF-16 code
+units instead, so an emoji counted as two or more, and a name the counter showed as well under 80
+was rejected as too long. The `Habits.name` column check counts code units too, so it carries a
+larger cap of 400 (`habitNameMaxCodeUnits`, five per character) as a second line of defense, and
+the validator applies the same cap so a name it accepts is never refused on insert.
 
 ## 10. Hand-written providers, generated database code
 
@@ -97,9 +110,15 @@ repository, never a DAO.
 day, so a year of history stays cheap to build and scroll. A done day uses the habit color, a
 scheduled day that was missed uses a neutral surface, and an unscheduled day uses a low-opacity
 outline, so the states differ by more than color alone. Today always gets a ring, and future days
-render as blank space and cannot be tapped. Known gap: the day cells have a hit area of about
-16dp, below the 48dp touch-target minimum in `docs/design.md`; the tappable region needs to grow
-without changing the visual cell size.
+render as blank space and cannot be tapped.
+
+Each month is a grid of Monday-first week rows with seven equal columns under weekday initials.
+It used to be a `Wrap` of 16dp cells, which fitted about sixteen cells per row on a phone, so the
+leading blanks meant nothing and a weekday landed in a different column every week. The visible
+square stays about 16dp, but each day's whole slot (one seventh of the width, 48dp tall) is the
+tap target and the semantics node. Seven 48dp columns need 336dp, so on a 360dp-wide phone with
+the detail screen's 16dp padding a column is about 47dp wide; from 368dp up it meets the 48dp
+minimum in both directions.
 
 ## 12. Tests use an in-memory database
 

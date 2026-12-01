@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:streaks/core/date_utils.dart' as date_utils;
 import 'package:streaks/core/failures.dart';
 import 'package:streaks/core/logger.dart';
 import 'package:streaks/core/result.dart';
@@ -30,11 +29,9 @@ class HabitRepository {
   Stream<Set<int>> watchCompletedDayKeys(int habitId) =>
       _habitEntryDao.watchCompletedDayKeys(habitId);
 
-  /// Toggles completion for [habitId] on today's local date.
-  Future<Result<void>> toggleToday(int habitId) =>
-      toggleDay(habitId, date_utils.todayKey());
-
-  /// Toggles completion for [habitId] on the given day [key].
+  /// Toggles completion for [habitId] on the given day [key]. Callers pass
+  /// the day they are showing (for "today", the value of `todayKeyProvider`)
+  /// so the write lands on the day the user tapped.
   Future<Result<void>> toggleDay(int habitId, int key) async {
     try {
       await _habitEntryDao.toggle(habitId, key);
