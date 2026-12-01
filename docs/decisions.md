@@ -63,10 +63,15 @@ the cascade.
 ## 7. Delete with undo, archive without loss
 
 Archiving only hides a habit from the active list; its entries are kept and it can be restored
-from the archived screen. Deleting asks for confirmation, then cascades to the entries. Before
-the delete, the detail screen snapshots the habit and its completed day keys, so the SnackBar's
-Undo can recreate it through `HabitRepository.restoreHabit`, which inserts the habit (with a new
-id) and batch-inserts the saved day keys with `HabitEntryDao.insertEntries`.
+from the archived screen. Deleting asks for confirmation, then cascades to the entries.
+`HabitRepository.deleteHabit` reads the stored habit row and its completed day keys in the same
+transaction as the delete and returns them as a `DeletedHabit`, so the snapshot is exactly what
+was removed rather than the screen's possibly stale copy. The SnackBar's Undo hands that snapshot
+to `HabitRepository.restoreHabit`, which reinserts the row unchanged (same id and `createdAt`, so
+the habit returns to its old place in the list) and batch-inserts the day keys with
+`HabitEntryDao.insertEntries`, all in one transaction: a failed history write rolls the habit
+back too, and the failure is shown in a SnackBar. Because the id is reused, pressing Undo twice
+cannot create a duplicate habit.
 
 ## 8. Writes return a `Result`, and every failure is shown
 

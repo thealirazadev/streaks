@@ -106,10 +106,26 @@ class HabitRepository {
   }
 
   /// Permanently deletes the habit with [id] and its entries (cascade).
-  Future<Result<void>> deleteHabit(int id) async {
+  ///
+  /// The habit row and its completed day keys are read in the same
+  /// transaction as the delete and returned, so [restoreHabit] can undo
+  /// exactly what was removed, even if the caller's copy of the habit was
+  /// stale or a day was toggled just before the delete.
+  Future<Result<DeletedHabit>> deleteHabit(int id) async {
     try {
-      await _habitDao.deleteHabit(id);
-      return const Result.ok(null);
+      final deleted = await _habitDao.transaction(() async {
+        final habit = await _habitDao.findHabit(id);
+        if (habit == null) {
+          return null;
+        }
+        final completed = await _habitEntryDao.completedDayKeys(id);
+        await _habitDao.deleteHabit(id);
+        return DeletedHabit(habit: habit, completedDayKeys: completed);
+      });
+      if (deleted == null) {
+        return const Result.error(DbFailure('This habit was already deleted.'));
+      }
+      return Result.ok(deleted);
     } catch (error, stackTrace) {
       _logger.error('Failed to delete habit', error, stackTrace);
       return Result.error(
@@ -118,24 +134,22 @@ class HabitRepository {
     }
   }
 
-  /// Recreates a deleted habit (as a new row, with a new id) and its
-  /// completed day keys, for an "Undo" action right after a delete.
-  Future<Result<void>> restoreHabit({
-    required String name,
-    required int color,
-    required Schedule schedule,
-    required Set<int> completedDayKeys,
-  }) async {
+  /// Puts back a habit removed by [deleteHabit], for an "Undo" action.
+  ///
+  /// The habit keeps its original id and creation time, so it returns to
+  /// the same place in the list. The habit and its history are written in
+  /// one transaction: either both come back or neither does, never a habit
+  /// with its history missing. Restoring the same habit twice fails instead
+  /// of creating a duplicate.
+  Future<Result<void>> restoreHabit(DeletedHabit deleted) async {
     try {
-      final id = await _habitDao.insertHabit(
-        HabitsCompanion.insert(
-          name: name,
-          color: color,
-          scheduleMask: Value(schedule.mask),
-          createdAt: DateTime.now().toUtc(),
-        ),
-      );
-      await _habitEntryDao.insertEntries(id, completedDayKeys);
+      await _habitDao.transaction(() async {
+        await _habitDao.reinsertHabit(deleted.habit);
+        await _habitEntryDao.insertEntries(
+          deleted.habit.id,
+          deleted.completedDayKeys,
+        );
+      });
       return const Result.ok(null);
     } catch (error, stackTrace) {
       _logger.error('Failed to restore habit', error, stackTrace);

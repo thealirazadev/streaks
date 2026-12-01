@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:streaks/app/theme/app_spacing.dart';
 import 'package:streaks/core/today.dart';
+import 'package:streaks/data/repositories/habit_repository.dart';
 import 'package:streaks/data/repositories/habit_repository_provider.dart';
 import 'package:streaks/features/habits/application/habit_list_provider.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
@@ -89,29 +90,21 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   }
 
   Future<void> _delete(BuildContext context) async {
-    final habit = _currentHabit;
     final repository = ref.read(habitRepositoryProvider);
-    // Snapshot the history before deleting so "Undo" can recreate it.
-    final completed = await repository.watchCompletedDayKeys(habit.id).first;
-    final result = await repository.deleteHabit(habit.id);
+    final result = await repository.deleteHabit(widget.habit.id);
     if (!mounted) return;
     result.when(
-      ok: (_) {
+      ok: (deleted) {
         final messenger = ScaffoldMessenger.of(context);
         messenger.showSnackBar(
           SnackBar(
-            content: Text('Deleted "${habit.name}"'),
+            content: Text('Deleted "${deleted.habit.name}"'),
             action: SnackBarAction(
               label: 'Undo',
-              // `repository` is a plain Dart object held by Riverpod, not
-              // tied to this (about-to-be-disposed) screen's lifecycle, so
-              // it is safe to use after the pop below.
-              onPressed: () => repository.restoreHabit(
-                name: habit.name,
-                color: habit.color,
-                schedule: Schedule(habit.scheduleMask),
-                completedDayKeys: completed,
-              ),
+              // `repository` and `messenger` outlive this screen (the
+              // messenger belongs to the app's scaffold messenger, not to
+              // this route), so both are safe to use after the pop below.
+              onPressed: () => _undoDelete(repository, messenger, deleted),
             ),
           ),
         );
@@ -121,6 +114,20 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(failure.message)));
+      },
+    );
+  }
+
+  static Future<void> _undoDelete(
+    HabitRepository repository,
+    ScaffoldMessengerState messenger,
+    DeletedHabit deleted,
+  ) async {
+    final result = await repository.restoreHabit(deleted);
+    result.when(
+      ok: (_) {},
+      error: (failure) {
+        messenger.showSnackBar(SnackBar(content: Text(failure.message)));
       },
     );
   }
