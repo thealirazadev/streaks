@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:streaks/core/constants.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
 
@@ -22,14 +23,19 @@ class HabitNameInvalid extends HabitNameValidation {
 }
 
 /// Validates a raw habit name input: trims whitespace, rejects empty or
-/// whitespace-only names, and enforces the 1..80 length rule that the
-/// `Habits.name` column also applies.
+/// whitespace-only names, and enforces the 1..80 length rule.
+///
+/// Length is counted in user-perceived characters, the same way the name
+/// field's counter counts, so an emoji counts as one character even though
+/// it is two or more UTF-16 code units. The name must also fit the
+/// [habitNameMaxCodeUnits] storage cap that the `Habits.name` column checks.
 HabitNameValidation validateHabitName(String input) {
   final trimmed = input.trim();
-  if (trimmed.length < habitNameMinLength) {
+  if (trimmed.characters.length < habitNameMinLength) {
     return const HabitNameInvalid('Name is required.');
   }
-  if (trimmed.length > habitNameMaxLength) {
+  if (trimmed.characters.length > habitNameMaxLength ||
+      trimmed.length > habitNameMaxCodeUnits) {
     return const HabitNameInvalid(
       'Name is too long (max $habitNameMaxLength characters).',
     );

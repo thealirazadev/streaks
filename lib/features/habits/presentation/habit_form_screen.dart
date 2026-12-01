@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:streaks/app/theme/app_spacing.dart';
+import 'package:streaks/core/constants.dart';
 import 'package:streaks/features/habits/application/habit_form_controller.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
 import 'package:streaks/features/habits/presentation/widgets/color_picker.dart';
@@ -60,7 +61,7 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
             TextField(
               controller: _nameController,
               autofocus: true,
-              maxLength: 80,
+              maxLength: habitNameMaxLength,
               decoration: InputDecoration(
                 labelText: 'Habit name',
                 errorText: state.nameError,
