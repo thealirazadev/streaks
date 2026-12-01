@@ -6,7 +6,9 @@ import 'package:streaks/core/result.dart';
 import 'package:streaks/data/database/app_database.dart';
 import 'package:streaks/data/database/daos/habit_dao.dart';
 import 'package:streaks/data/database/daos/habit_entry_dao.dart';
+import 'package:streaks/data/database/daos/habit_schedule_dao.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
+import 'package:streaks/features/habits/domain/schedule_history.dart';
 
 /// Facade over the habit DAOs, returning domain models and streams.
 ///
@@ -14,11 +16,19 @@ import 'package:streaks/features/habits/domain/habit.dart';
 /// read streams are exposed directly and surface failures through Riverpod's
 /// `AsyncValue.error` at the provider layer.
 class HabitRepository {
-  HabitRepository(this._habitDao, this._habitEntryDao, this._logger);
+  HabitRepository(this._habitDao, this._habitEntryDao, this._logger)
+    : _scheduleDao = HabitScheduleDao(_habitDao.attachedDatabase);
 
   final HabitDao _habitDao;
   final HabitEntryDao _habitEntryDao;
+  final HabitScheduleDao _scheduleDao;
   final Logger _logger;
+
+  /// Streams the history of [habitId]'s weekly schedule. Empty for a habit
+  /// with no recorded history; callers then fall back to its current
+  /// schedule.
+  Stream<ScheduleTimeline> watchScheduleTimeline(int habitId) =>
+      _scheduleDao.watchScheduleChanges(habitId).map(ScheduleTimeline.new);
 
   /// Streams non-archived habits, oldest first.
   Stream<List<Habit>> watchActiveHabits() => _habitDao.watchActiveHabits();
@@ -54,14 +64,18 @@ class HabitRepository {
     required Schedule schedule,
   }) async {
     try {
-      final id = await _habitDao.insertHabit(
-        HabitsCompanion.insert(
-          name: name.trim(),
-          color: color,
-          scheduleMask: Value(schedule.mask),
-          createdAt: DateTime.now().toUtc(),
-        ),
-      );
+      final id = await _habitDao.transaction(() async {
+        final id = await _habitDao.insertHabit(
+          HabitsCompanion.insert(
+            name: name.trim(),
+            color: color,
+            scheduleMask: Value(schedule.mask),
+            createdAt: DateTime.now().toUtc(),
+          ),
+        );
+        await _scheduleDao.insertInitialSchedule(id, schedule.mask);
+        return id;
+      });
       return Result.ok(id);
     } catch (error, stackTrace) {
       _logger.error('Failed to create habit', error, stackTrace);
@@ -72,19 +86,35 @@ class HabitRepository {
   }
 
   /// Updates an existing habit's name, color, and schedule.
+  ///
+  /// A changed schedule applies from [scheduleEffectiveFrom] (a day key,
+  /// today when omitted) onward. Earlier days keep the schedule they had,
+  /// so the edit does not rewrite past streaks.
   Future<Result<void>> updateHabit({
     required int id,
     required String name,
     required int color,
     required Schedule schedule,
+    int? scheduleEffectiveFrom,
   }) async {
     try {
-      await _habitDao.updateHabit(
-        id: id,
-        name: name.trim(),
-        color: color,
-        scheduleMask: schedule.mask,
-      );
+      await _habitDao.transaction(() async {
+        final previousMask = await _scheduleDao.currentScheduleMask(id);
+        await _habitDao.updateHabit(
+          id: id,
+          name: name.trim(),
+          color: color,
+          scheduleMask: schedule.mask,
+        );
+        if (previousMask != null && previousMask != schedule.mask) {
+          await _scheduleDao.recordScheduleChange(
+            habitId: id,
+            previousMask: previousMask,
+            newMask: schedule.mask,
+            effectiveFrom: scheduleEffectiveFrom,
+          );
+        }
+      });
       return const Result.ok(null);
     } catch (error, stackTrace) {
       _logger.error('Failed to update habit', error, stackTrace);
