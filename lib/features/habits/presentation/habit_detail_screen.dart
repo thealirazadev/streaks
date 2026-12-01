@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:streaks/app/theme/app_spacing.dart';
-import 'package:streaks/core/date_utils.dart' as date_utils;
+import 'package:streaks/core/today.dart';
 import 'package:streaks/data/repositories/habit_repository_provider.dart';
 import 'package:streaks/features/habits/application/habit_list_provider.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
@@ -144,6 +144,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final habit = _latest(ref.watch(habitListProvider));
     final completedAsync = ref.watch(completedDayKeysProvider(habit.id));
     final streakAsync = ref.watch(streakProvider(habit));
+    final todayKey = ref.watch(todayKeyProvider);
     final streak = streakAsync.maybeWhen(
       data: (value) => value,
       orElse: () => StreakResult.zero,
@@ -233,7 +234,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                     completedDayKeys: completed,
                     scheduleMask: habit.scheduleMask,
                     habitColor: Color(habit.color),
-                    todayKey: date_utils.todayKey(),
+                    todayKey: todayKey,
                     onDayTap: _toggleDay,
                   ),
                 ],
