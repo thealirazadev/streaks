@@ -65,7 +65,7 @@ Use a 4 dp base unit. Define constants in `app/theme/app_spacing.dart`:
 - Screen edge padding: 16 dp horizontal.
 - List tile vertical padding: 12 dp; gap between tiles: 8 dp.
 - Section spacing on detail screen: 24 dp.
-- Heatmap cell gap: 4 dp.
+- Heatmap: one row per week, seven equal columns (Monday first) under weekday initials; each day's slot is one seventh of the width and 48 dp tall.
 
 ## Shape and corner radii
 
@@ -78,7 +78,7 @@ Define in the theme. Material 3 shape scale:
 | `radiusLarge` | 16 dp | Bottom sheets, dialogs |
 | `radiusFull` | stadium | FAB, toggle pill |
 
-- Heatmap day cells: 3 dp radius, roughly 16 dp square, 4 dp gap.
+- Heatmap day cells: 3 dp radius, roughly 16 dp square, centred in the day's slot.
 - Cards use `radiusMedium` with `Card` elevation per below.
 
 ## Elevation
@@ -123,6 +123,7 @@ Every interactive component must define all applicable states. Use Material 3 st
 ### Toggles and switches (schedule days; reminder enable once reminders are built)
 - **Default / selected / unselected** per Material 3 Switch and FilterChip.
 - **Disabled:** when notification permission is denied, the reminder switch is disabled with helper text explaining why.
+- **Error:** a habit must be scheduled on at least one day. Deselecting the last day shows "Pick at least one day." in `error` below the chips (announced as a live region) and disables Save; this also applies when editing an older habit saved with no days.
 
 ### Snackbars (transient feedback)
 - Success and error feedback for save/delete/undo. Include an "Undo" action for destructive actions where feasible (delete habit).

@@ -8,7 +8,7 @@
 4. **Create or edit a habit.** A form screen collects name, color, and weekly schedule. Saving writes to the database.
 5. **Habit detail.** Selecting a habit opens a detail screen with current and longest streaks and a calendar heatmap. Tapping any day in the heatmap toggles that day's completion.
 6. **Reminders (not built).** The detail screen shows that reminders are not available yet. The habit table already has `reminder_enabled` and `reminder_minute_of_day` columns reserved for them; nothing reads or writes them today.
-7. **Date rollover.** "Today" is read from the clock at the moment of each toggle and each time a screen or streak provider rebuilds; it is not cached. A write always lands on the current local date. There is no midnight timer, so a screen left open across midnight shows the previous day's state until it next rebuilds (any toggle or navigation does that).
+7. **Date rollover.** "Today" comes from `todayKeyProvider` (`core/today.dart`), which reads the injectable `clockProvider` and holds the current local day key. It schedules a timer for the next local midnight, and `StreaksApp` calls its `refresh()` whenever the app returns to the foreground, since a suspended app's timers do not run. The list tiles, the streak provider, and the heatmap all watch it, so a screen left open across midnight moves to the new day on its own and streaks are recomputed. The list's toggle writes the day key the tile is showing, so a tap always changes the day the user sees.
 
 ## Folder and file tree
 
@@ -26,6 +26,7 @@ lib/
     failures.dart                    App failure definitions (DbFailure)
     logger.dart                      Thin logging wrapper used app-wide
     date_utils.dart                  Local-date helpers (dayKey, todayLocal, nextDay, previousDay, dateRange)
+    today.dart                       clockProvider and todayKeyProvider (rolls over at local midnight)
     constants.dart                   App-wide constants (max name length, etc.)
   data/
     database/
@@ -70,14 +71,17 @@ lib/
         streak_badge.dart           Current/longest streak display
         heatmap_calendar.dart       Calendar heatmap widget
 test/
+  app/
+    streaks_app_test.dart            Date re-check when the app returns to the foreground
   core/
     date_utils_test.dart             Day keys and calendar-day stepping, including DST changes
+    today_test.dart                  todayKeyProvider: midnight rollover and refresh
   data/
     streak_calculator_test.dart      Unit tests for streak logic
     habit_dao_test.dart              Habit DAO tests on an in-memory database
     habit_entry_dao_test.dart        Entry DAO tests (toggle, cascade, bulk insert)
   features/
-    habit_list_screen_test.dart      Widget test for the list and empty state
+    habit_list_screen_test.dart      Widget test for the list, empty state, and midnight rollover
     habit_detail_screen_test.dart    Widget test for the detail screen and heatmap toggle
     habit_validation_test.dart       Unit tests for habit name validation
 docs/

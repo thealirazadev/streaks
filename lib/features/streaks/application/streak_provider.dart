@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:streaks/core/date_utils.dart' as date_utils;
+import 'package:streaks/core/today.dart';
 import 'package:streaks/data/repositories/habit_repository_provider.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
 import 'package:streaks/features/habits/domain/schedule_history.dart';
@@ -28,15 +28,17 @@ final scheduleTimelineProvider = StreamProvider.family<ScheduleTimeline, int>((
 /// Derives the current and longest streak for [habit] from its completed
 /// day keys and its schedule history, so each past day is judged by the
 /// schedule in force on that day. A habit with no recorded history falls
-/// back to its current schedule for every day. `today` is read once per
-/// rebuild via `core/date_utils.dart` and passed into the pure
-/// `computeStreaks` function; the calculator itself never reads the clock.
+/// back to its current schedule for every day. Today comes from
+/// [todayKeyProvider], so the streak is recomputed when the date changes,
+/// not only when the entries do; the pure `computeStreaks` function itself
+/// never reads the clock.
 final streakProvider = Provider.family<AsyncValue<StreakResult>, Habit>((
   ref,
   habit,
 ) {
   final completedAsync = ref.watch(completedDayKeysProvider(habit.id));
   final timelineAsync = ref.watch(scheduleTimelineProvider(habit.id));
+  final todayKey = ref.watch(todayKeyProvider);
   return switch (timelineAsync) {
     AsyncData(value: final timeline) => completedAsync.whenData(
       (completed) => computeStreaks(
@@ -44,7 +46,7 @@ final streakProvider = Provider.family<AsyncValue<StreakResult>, Habit>((
         schedule: timeline.isEmpty
             ? ScheduleTimeline.constant(habit.scheduleMask)
             : timeline,
-        todayKey: date_utils.todayKey(),
+        todayKey: todayKey,
       ),
     ),
     AsyncError(:final error, :final stackTrace) => AsyncError<StreakResult>(
