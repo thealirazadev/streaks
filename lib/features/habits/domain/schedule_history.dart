@@ -48,6 +48,24 @@ class ScheduleTimeline {
 
   bool get isEmpty => changes.isEmpty;
 
+  /// The weekday mask in force on the day [dayKey] (a `yyyymmdd` key): that
+  /// of the latest change that took effect on or before it, or of the
+  /// earliest change for a day before all of them. Zero for an empty
+  /// timeline.
+  int maskOn(int dayKey) {
+    if (changes.isEmpty) {
+      return 0;
+    }
+    var mask = changes.first.mask;
+    for (final change in changes) {
+      if (change.effectiveFrom > dayKey) {
+        break;
+      }
+      mask = change.mask;
+    }
+    return mask;
+  }
+
   static int _byEffectiveFrom(ScheduleChange a, ScheduleChange b) =>
       a.effectiveFrom.compareTo(b.effectiveFrom);
 

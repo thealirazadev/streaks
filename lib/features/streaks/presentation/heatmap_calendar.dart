@@ -3,11 +3,17 @@ import 'package:streaks/app/theme/app_spacing.dart';
 import 'package:streaks/core/constants.dart';
 import 'package:streaks/core/date_utils.dart' as date_utils;
 import 'package:streaks/features/habits/domain/habit.dart';
+import 'package:streaks/features/habits/domain/schedule_history.dart';
 
 /// Calendar heatmap of a habit's completion history, one cell per day,
 /// grouped by month with the most recent month first. Each month is laid
 /// out as Monday-first week rows of seven equal columns under weekday
 /// initials, so a weekday always sits in the same column.
+///
+/// Each day is judged by the schedule in force on that day when
+/// [scheduleHistory] is given, the same way streaks are, so a schedule edit
+/// does not repaint the days before it. Without a history (or with an empty
+/// one) every day is judged by [scheduleMask].
 ///
 /// Fill follows `docs/design.md`: a not-scheduled or no-data day uses a
 /// low-opacity outline, a scheduled-but-not-done day uses a neutral
@@ -25,6 +31,7 @@ class HeatmapCalendar extends StatelessWidget {
     required this.scheduleMask,
     required this.habitColor,
     required this.todayKey,
+    this.scheduleHistory,
     this.monthsBack = 12,
     this.onDayTap,
     super.key,
@@ -32,6 +39,7 @@ class HeatmapCalendar extends StatelessWidget {
 
   final Set<int> completedDayKeys;
   final int scheduleMask;
+  final ScheduleTimeline? scheduleHistory;
   final Color habitColor;
   final int todayKey;
   final int monthsBack;
@@ -40,7 +48,10 @@ class HeatmapCalendar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final today = date_utils.dateFromDayKey(todayKey);
-    final schedule = Schedule(scheduleMask);
+    final history = scheduleHistory;
+    final schedule = history == null || history.isEmpty
+        ? ScheduleTimeline.constant(scheduleMask)
+        : history;
 
     return ListView.builder(
       shrinkWrap: true,
@@ -74,7 +85,7 @@ class _MonthGrid extends StatelessWidget {
   final DateTime monthDate;
   final int todayKey;
   final Set<int> completedDayKeys;
-  final Schedule schedule;
+  final ScheduleTimeline schedule;
   final Color habitColor;
   final ValueChanged<int>? onDayTap;
 
@@ -180,7 +191,9 @@ class _MonthGrid extends StatelessWidget {
 
     final theme = Theme.of(context);
     final isToday = key == todayKey;
-    final isScheduled = schedule.isScheduled(date.weekday);
+    final isScheduled = Schedule(
+      schedule.maskOn(key),
+    ).isScheduled(date.weekday);
     final isDone = completedDayKeys.contains(key);
 
     final Color fill;

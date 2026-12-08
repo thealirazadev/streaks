@@ -23,6 +23,21 @@ ScheduleTimeline timeline(List<(int, Schedule)> changes) => ScheduleTimeline([
 ]);
 
 void main() {
+  test('maskOn gives the schedule in force on each day', () {
+    final history = timeline([
+      (scheduleSinceStartKey, mondays),
+      (20260720, weekdays),
+      (20260727, Schedule.everyDay),
+    ]);
+
+    expect(history.maskOn(20200101), mondays.mask);
+    expect(history.maskOn(20260719), mondays.mask);
+    expect(history.maskOn(20260720), weekdays.mask);
+    expect(history.maskOn(20260726), weekdays.mask);
+    expect(history.maskOn(20260727), Schedule.everyDay.mask);
+    expect(ScheduleTimeline(const []).maskOn(20260727), 0);
+  });
+
   group('computeStreaks over a schedule history', () {
     test('adding days to a schedule keeps the streak built before', () {
       // Done every Monday for three weeks, then switched to every day on

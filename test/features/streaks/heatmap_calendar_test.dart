@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:streaks/core/date_utils.dart';
 import 'package:streaks/features/habits/domain/habit.dart';
+import 'package:streaks/features/habits/domain/schedule_history.dart';
 import 'package:streaks/features/streaks/presentation/heatmap_calendar.dart';
 
 // July 2026 starts on a Wednesday; "today" is Thursday 30 July.
@@ -12,6 +13,7 @@ Future<void> pumpHeatmap(
   double width = 360,
   ValueChanged<int>? onDayTap,
   Set<int> completed = const {},
+  ScheduleTimeline? scheduleHistory,
 }) async {
   tester.view.physicalSize = Size(width, 2000);
   tester.view.devicePixelRatio = 1;
@@ -26,6 +28,7 @@ Future<void> pumpHeatmap(
             scheduleMask: Schedule.everyDay.mask,
             habitColor: Colors.teal,
             todayKey: today,
+            scheduleHistory: scheduleHistory,
             monthsBack: 2,
             onDayTap: onDayTap,
           ),
@@ -100,5 +103,33 @@ void main() {
     expect(cell(20260731), findsNothing);
     expect(cell(today), findsOneWidget);
     expect(dayKey(DateTime(2026, 7, 31)), greaterThan(today));
+  });
+
+  testWidgets('each day is shown with the schedule in force that day', (
+    tester,
+  ) async {
+    // Mondays only until Monday 20 July, every day from then on.
+    await pumpHeatmap(
+      tester,
+      scheduleHistory: ScheduleTimeline([
+        ScheduleChange(
+          effectiveFrom: scheduleSinceStartKey,
+          mask: Schedule.fromWeekdays([DateTime.monday]).mask,
+        ),
+        ScheduleChange(effectiveFrom: 20260720, mask: Schedule.everyDay.mask),
+      ]),
+    );
+    Color? fillOf(int key) {
+      final square = tester.widget<Container>(
+        find.descendant(of: cell(key), matching: find.byType(Container)),
+      );
+      return (square.decoration! as BoxDecoration).color;
+    }
+
+    final scheduledMonday = fillOf(20260713);
+    final tuesdayBefore = fillOf(20260714);
+    final tuesdayAfter = fillOf(20260721);
+    expect(tuesdayAfter, scheduledMonday);
+    expect(tuesdayBefore, isNot(scheduledMonday));
   });
 }

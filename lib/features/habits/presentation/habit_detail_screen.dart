@@ -150,6 +150,12 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   Widget build(BuildContext context) {
     final habit = _latest(ref.watch(habitListProvider));
     final completedAsync = ref.watch(completedDayKeysProvider(habit.id));
+    final scheduleHistory = switch (ref.watch(
+      scheduleTimelineProvider(habit.id),
+    )) {
+      AsyncData(:final value) => value,
+      _ => null,
+    };
     final streakAsync = ref.watch(streakProvider(habit));
     final todayKey = ref.watch(todayKeyProvider);
     final streak = streakAsync.maybeWhen(
@@ -240,6 +246,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                   HeatmapCalendar(
                     completedDayKeys: completed,
                     scheduleMask: habit.scheduleMask,
+                    scheduleHistory: scheduleHistory,
                     habitColor: Color(habit.color),
                     todayKey: todayKey,
                     onDayTap: _toggleDay,

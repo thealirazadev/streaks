@@ -112,8 +112,10 @@ repository, never a DAO.
 `HeatmapCalendar` builds one section per month, most recent first, rather than one list item per
 day, so a year of history stays cheap to build and scroll. A done day uses the habit color, a
 scheduled day that was missed uses a neutral surface, and an unscheduled day uses a low-opacity
-outline, so the states differ by more than color alone. Today always gets a ring, and future days
-render as blank space and cannot be tapped.
+outline, so the states differ by more than color alone. Whether a day was scheduled comes from
+the schedule in force on that day (the same `ScheduleTimeline` the streaks use), so a schedule edit
+does not repaint earlier days. Today always gets a ring, and future days render as blank space and
+cannot be tapped.
 
 Each month is a grid of Monday-first week rows with seven equal columns under weekday initials.
 It used to be a `Wrap` of 16dp cells, which fitted about sixteen cells per row on a phone, so the
