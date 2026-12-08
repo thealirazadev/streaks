@@ -31,6 +31,44 @@ class HabitScheduleDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// [habitId]'s schedule changes, oldest first, read once. Empty for a
+  /// habit that has no recorded history.
+  Future<List<ScheduleChange>> scheduleChanges(int habitId) async {
+    final query = select(habitSchedules)
+      ..where((t) => t.habitId.equals(habitId))
+      ..orderBy([(t) => OrderingTerm.asc(t.effectiveFrom)]);
+    final rows = await query.get();
+    return [
+      for (final row in rows)
+        ScheduleChange(
+          effectiveFrom: row.effectiveFrom,
+          mask: row.scheduleMask,
+        ),
+    ];
+  }
+
+  /// Writes [changes] back as [habitId]'s schedule history. Used to restore
+  /// a habit's history when undoing a delete; the caller guarantees the
+  /// habit has no history rows yet.
+  Future<void> insertScheduleChanges(
+    int habitId,
+    List<ScheduleChange> changes,
+  ) {
+    if (changes.isEmpty) {
+      return Future.value();
+    }
+    return batch((batch) {
+      batch.insertAll(habitSchedules, [
+        for (final change in changes)
+          HabitSchedulesCompanion.insert(
+            habitId: habitId,
+            effectiveFrom: change.effectiveFrom,
+            scheduleMask: change.mask,
+          ),
+      ]);
+    });
+  }
+
   /// The schedule mask currently stored on habit [habitId], or null when
   /// there is no such habit.
   Future<int?> currentScheduleMask(int habitId) {

@@ -156,6 +156,22 @@ void main() {
     expect(rows, isEmpty);
   });
 
+  test('undoing a delete brings the schedule history back', () async {
+    final id = await createHabit(mondays);
+    await editSchedule(id, Schedule.everyDay, 20260727);
+    final before = await history(id);
+
+    final deleted = (await repository.deleteHabit(id)).when(
+      ok: (deleted) => deleted,
+      error: (failure) => throw failure,
+    );
+    expect(deleted.scheduleChanges, before);
+    final restored = await repository.restoreHabit(deleted);
+
+    expect(restored.isOk, isTrue);
+    expect(await history(id), before);
+  });
+
   test('currentScheduleMask is null for a missing habit', () async {
     expect(await scheduleDao.currentScheduleMask(999), isNull);
   });

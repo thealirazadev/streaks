@@ -135,12 +135,14 @@ class HabitRepository {
     }
   }
 
-  /// Permanently deletes the habit with [id] and its entries (cascade).
+  /// Permanently deletes the habit with [id], its entries and its schedule
+  /// history (cascade).
   ///
-  /// The habit row and its completed day keys are read in the same
-  /// transaction as the delete and returned, so [restoreHabit] can undo
-  /// exactly what was removed, even if the caller's copy of the habit was
-  /// stale or a day was toggled just before the delete.
+  /// The habit row, its completed day keys and its schedule history are
+  /// read in the same transaction as the delete and returned, so
+  /// [restoreHabit] can undo exactly what was removed, even if the caller's
+  /// copy of the habit was stale or a day was toggled just before the
+  /// delete.
   Future<Result<DeletedHabit>> deleteHabit(int id) async {
     try {
       final deleted = await _habitDao.transaction(() async {
@@ -149,8 +151,13 @@ class HabitRepository {
           return null;
         }
         final completed = await _habitEntryDao.completedDayKeys(id);
+        final schedules = await _scheduleDao.scheduleChanges(id);
         await _habitDao.deleteHabit(id);
-        return DeletedHabit(habit: habit, completedDayKeys: completed);
+        return DeletedHabit(
+          habit: habit,
+          completedDayKeys: completed,
+          scheduleChanges: schedules,
+        );
       });
       if (deleted == null) {
         return const Result.error(DbFailure('This habit was already deleted.'));
@@ -167,7 +174,8 @@ class HabitRepository {
   /// Puts back a habit removed by [deleteHabit], for an "Undo" action.
   ///
   /// The habit keeps its original id and creation time, so it returns to
-  /// the same place in the list. The habit and its history are written in
+  /// the same place in the list, and past days are judged by the schedules
+  /// they had before the delete. The habit and its history are written in
   /// one transaction: either both come back or neither does, never a habit
   /// with its history missing. Restoring the same habit twice fails instead
   /// of creating a duplicate.
@@ -178,6 +186,10 @@ class HabitRepository {
         await _habitEntryDao.insertEntries(
           deleted.habit.id,
           deleted.completedDayKeys,
+        );
+        await _scheduleDao.insertScheduleChanges(
+          deleted.habit.id,
+          deleted.scheduleChanges,
         );
       });
       return const Result.ok(null);
