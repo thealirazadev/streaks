@@ -75,7 +75,7 @@ Both commands must pass before any feature is considered done. See `docs/testing
 ```
 lib/
   main.dart              App entry point and root widget
-  app/                   App-level theme, router, and shell
+  app/                   Root widget and theme
   core/                  Shared utilities, error handling, logging, constants
   data/                  Drift database, tables, DAOs, migrations
   features/
